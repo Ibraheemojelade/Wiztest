@@ -1,0 +1,30 @@
+version: '3.9'
+
+services:
+  mongo:
+    image: mongo:6
+    container_name: tasky-mongo
+    restart: always
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: example
+      MONGO_INITDB_DATABASE: taskydb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  tasky:
+    build: .
+    container_name: tasky-app
+    depends_on:
+      - mongo
+    ports:
+      - "8080:8080"
+    environment:
+      MONGODB_URI: "mongodb://root:example@mongo:27017/taskydb?authSource=admin"
+      SECRET_KEY: "supersecretkey"
+    restart: always
+
+volumes:
+  mongo_data:

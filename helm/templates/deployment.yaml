@@ -20,14 +20,6 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - containerPort: {{ .Values.service.targetPort }}
-          env:
-            - name: MONGODB_URI
-              valueFrom:
-                secretKeyRef:
-                  name: tasky-secrets
-                  key: mongodb_uri
-            - name: SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: tasky-secrets
-                  key: secret_key
+          envFrom:
+            - secretRef:
+                name: {{ .Values.envFromSecret }}

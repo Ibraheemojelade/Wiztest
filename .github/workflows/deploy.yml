@@ -48,7 +48,7 @@ jobs:
 
       - name: Deploy with Helm
         run: |
-          helm upgrade --install tasky ./helm \
+          helm upgrade --install tasky-app ./helm \
             --namespace default \
             --set image.repository=$ECR_REPOSITORY \
             --set image.tag=$IMAGE_TAG \

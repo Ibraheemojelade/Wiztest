@@ -1,59 +1,57 @@
-name: Deploy to AWS EKS via Helm
+name: Deploy Tasky to EKS
 
 on:
   push:
     branches:
       - main
 
+env:
+  CLUSTER_NAME: tasky-cluster
+  DEPLOYMENT_NAME: tasky-app
+  NAMESPACE: default
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
 
-    env:
-      AWS_REGION: ${{ secrets.AWS_REGION }}
-      ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
-      CLUSTER_NAME: ${{ secrets.CLUSTER_NAME }}
-      IMAGE_TAG: latest
-
     steps:
-      - name: Checkout repository
+      - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Configure AWS credentials
+      - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION }}
 
-      - name: Log in to Amazon ECR
+      - name: Login to Amazon ECR
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Build and push Docker image
+      - name: Build, Tag, and Push Docker Image
         run: |
-          docker build -t $ECR_REPOSITORY:$IMAGE_TAG .
-          docker push $ECR_REPOSITORY:$IMAGE_TAG
+          IMAGE_TAG=$(date +%Y%m%d%H%M%S)
+          docker build -t ${{ secrets.ECR_REPOSITORY }}:$IMAGE_TAG .
+          docker push ${{ secrets.ECR_REPOSITORY }}:$IMAGE_TAG
+          echo "IMAGE_TAG=$IMAGE_TAG" >> $GITHUB_ENV
 
-      - name: Update kubeconfig
+      - name: Update kubeconfig for EKS
         run: |
-          aws eks update-kubeconfig --name $CLUSTER_NAME --region $AWS_REGION
+          aws eks update-kubeconfig --region ${{ secrets.AWS_REGION }} --name $CLUSTER_NAME
 
-      - name: Create Kubernetes secret
+      - name: Create Kubernetes Secret
         run: |
-          kubectl delete secret tasky-secrets --ignore-not-found
+          kubectl delete secret tasky-secrets --ignore-not-found -n $NAMESPACE
           kubectl create secret generic tasky-secrets \
-            --from-literal=MONGODB_URI='${{ secrets.MONGODB_URI }}' \
-            --from-literal=SECRET_KEY='${{ secrets.SECRET_KEY }}'
+            --from-literal=mongodb_uri='${{ secrets.MONGODB_URI }}' \
+            --from-literal=secret_key='${{ secrets.SECRET_KEY }}' \
+            -n $NAMESPACE
 
-      - name: Deploy with Helm
+      - name: Deploy Helm Chart
         run: |
-          helm upgrade --install tasky-app ./helm \
-            --namespace default \
-            --set image.repository=$ECR_REPOSITORY \
+          helm upgrade --install $DEPLOYMENT_NAME ./helm \
+            --namespace $NAMESPACE \
+            --set image.repository=${{ secrets.ECR_REPOSITORY }} \
             --set image.tag=$IMAGE_TAG \
-            --set service.type=LoadBalancer \
-            --set service.port=80 \
-            --set service.targetPort=8080 \
-            --set replicaCount=1 \
-            --set envFromSecret=tasky-secrets
+            --wait

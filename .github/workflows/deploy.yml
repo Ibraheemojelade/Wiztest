@@ -1,0 +1,59 @@
+name: Deploy to AWS EKS via Helm
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    env:
+      AWS_REGION: ${{ secrets.AWS_REGION }}
+      ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY }}
+      CLUSTER_NAME: ${{ secrets.CLUSTER_NAME }}
+      IMAGE_TAG: latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push Docker image
+        run: |
+          docker build -t $ECR_REPOSITORY:$IMAGE_TAG .
+          docker push $ECR_REPOSITORY:$IMAGE_TAG
+
+      - name: Update kubeconfig
+        run: |
+          aws eks update-kubeconfig --name $CLUSTER_NAME --region $AWS_REGION
+
+      - name: Create Kubernetes secret
+        run: |
+          kubectl delete secret tasky-secrets --ignore-not-found
+          kubectl create secret generic tasky-secrets \
+            --from-literal=MONGODB_URI='${{ secrets.MONGODB_URI }}' \
+            --from-literal=SECRET_KEY='${{ secrets.SECRET_KEY }}'
+
+      - name: Deploy with Helm
+        run: |
+          helm upgrade --install tasky ./helm \
+            --namespace default \
+            --set image.repository=$ECR_REPOSITORY \
+            --set image.tag=$IMAGE_TAG \
+            --set service.type=LoadBalancer \
+            --set service.port=80 \
+            --set service.targetPort=8080 \
+            --set replicaCount=1 \
+            --set envFromSecret=tasky-secrets

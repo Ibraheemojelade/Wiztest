@@ -16,3 +16,15 @@ variable "environment" {
   default     = "dev"
 }
 
+variable "vpc_id" {
+  description = "VPC ID for EKS"
+  type        = string
+  default     = ""
+}
+
+variable "private_subnets" {
+  description = "Private subnets for EKS"
+  type        = list(string)
+  default     = []
+}
+

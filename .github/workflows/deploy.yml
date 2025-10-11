@@ -6,7 +6,7 @@ on:
       - main
 
 env:
-  CLUSTER_NAME: tasky-cluster
+  CLUSTER_NAME: tasky-dev-eks
   DEPLOYMENT_NAME: tasky-app
   NAMESPACE: default
 

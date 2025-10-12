@@ -23,7 +23,6 @@ terraform {
   }
 }
 
-
 provider "aws" {
   region = var.region
 }
@@ -52,26 +51,26 @@ module "vpc" {
 }
 
 # -------------------------------
-# MongoDB EC2
-# -------------------------------
-module "mongo" {
-  source = "./ec2"
-
-  vpc_id         = module.vpc.vpc_id
-  subnet_id      = module.vpc.public_subnets[0]
-  instance_type  = "t3.micro"
-  key_name       = "tasky-key"
-  project_name   = var.project_name
-  mongo_user     = "tasky"
-  mongo_password = "f3534hbdw3"
-}
-
-# -------------------------------
 # S3 Backup
 # -------------------------------
 module "backup" {
   source        = "./s3"
   bucket_prefix = "${var.project_name}-${var.environment}-backup"
+}
+
+# -------------------------------
+# MongoDB EC2
+# -------------------------------
+module "mongo" {
+  source        = "./ec2"
+  vpc_id        = module.vpc.vpc_id
+  subnet_id     = module.vpc.public_subnets[0]
+  instance_type = "t3.micro"
+  key_name      = "tasky-key"
+  project_name  = var.project_name
+  mongo_user    = "tasky"
+  mongo_password = "f3534hbdw3"
+  bucket_name   = module.backup.bucket_name
 }
 
 # -------------------------------
@@ -108,4 +107,3 @@ output "eks_cluster_name" {
 output "eks_cluster_endpoint" {
   value = module.eks.cluster_endpoint
 }
-

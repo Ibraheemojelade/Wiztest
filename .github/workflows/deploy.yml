@@ -18,6 +18,21 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
+      # --- Security Scan 1: IaC (Terraform) ---
+      - name: Checkov IaC Security Scan
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: terraform/
+          soft_fail: true  # continue even if misconfigs found
+
+      # --- Security Scan 2: Container ---
+      - name: Setup Trivy
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'table'
+
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -32,20 +47,44 @@ jobs:
       - name: Build, Tag, and Push Docker Image
         run: |
           IMAGE_TAG=$(date +%Y%m%d%H%M%S)
+          echo "Building image with tag: $IMAGE_TAG"
           docker build -t ${{ secrets.ECR_REPOSITORY }}:$IMAGE_TAG .
           docker push ${{ secrets.ECR_REPOSITORY }}:$IMAGE_TAG
           echo "IMAGE_TAG=$IMAGE_TAG" >> $GITHUB_ENV
+
+      # --- Validate wizexercise.txt existence ---
+      - name: Validate wizexercise.txt
+        run: |
+          if [ ! -f "wizexercise.txt" ]; then
+            echo "❌ wizexercise.txt not found in repo root!"
+            exit 1
+          fi
+          echo "✅ wizexercise.txt exists."
+          cat wizexercise.txt
 
       - name: Update kubeconfig for EKS
         run: |
           aws eks update-kubeconfig --region ${{ secrets.AWS_REGION }} --name $CLUSTER_NAME
 
+      # --- Optional: Update ConfigMap for MongoDB connection dynamically ---
+      - name: Update MongoDB Connection
+        run: |
+          kubectl delete configmap mongo-uri --ignore-not-found
+          kubectl create configmap mongo-uri --from-literal=MONGO_URI="${{ secrets.MONGO_URI }}"
 
+      # --- Deploy with Helm ---
       - name: Deploy Helm Chart
         run: |
           helm upgrade --install $DEPLOYMENT_NAME ./helm \
             --namespace $NAMESPACE \
             --set image.repository=${{ secrets.ECR_REPOSITORY }} \
             --set image.tag=$IMAGE_TAG \
+            --set env.MONGO_URI=${{ secrets.MONGO_URI }} \
             --wait
 
+      # --- Post-deploy verification ---
+      - name: Verify Deployment
+        run: |
+          kubectl get pods -n $NAMESPACE
+          kubectl get svc -n $NAMESPACE
+          kubectl exec deploy/$DEPLOYMENT_NAME -n $NAMESPACE -- cat /app/wizexercise.txt

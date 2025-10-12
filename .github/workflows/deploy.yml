@@ -66,11 +66,7 @@ jobs:
         run: |
           aws eks update-kubeconfig --region ${{ secrets.AWS_REGION }} --name $CLUSTER_NAME
 
-      # --- Optional: Update ConfigMap for MongoDB connection dynamically ---
-      - name: Update MongoDB Connection
-        run: |
-          kubectl delete configmap mongo-uri --ignore-not-found
-          kubectl create configmap mongo-uri --from-literal=MONGO_URI="${{ secrets.MONGO_URI }}"
+
 
       # --- Deploy with Helm ---
       - name: Deploy Helm Chart

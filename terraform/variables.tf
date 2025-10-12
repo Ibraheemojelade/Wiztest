@@ -17,7 +17,7 @@ variable "environment" {
 }
 
 variable "vpc_id" {
-  description = "VPC ID for EKS"
+  description = "VPC ID for EC2 / EKS"
   type        = string
   default     = ""
 }
@@ -27,4 +27,3 @@ variable "private_subnets" {
   type        = list(string)
   default     = []
 }
-

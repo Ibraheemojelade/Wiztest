@@ -83,4 +83,5 @@ jobs:
         run: |
           kubectl get pods -n $NAMESPACE
           kubectl get svc -n $NAMESPACE
-          kubectl exec deploy/$DEPLOYMENT_NAME -n $NAMESPACE -- cat /app/wizexercise.txt
+          kubectl exec deploy/tasky -- cat /app/wizexercise.txt
+

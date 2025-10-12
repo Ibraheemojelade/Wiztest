@@ -1,27 +1,21 @@
 resource "aws_s3_bucket" "backup_bucket" {
-  bucket_prefix = var.bucket_prefix
-  force_destroy = true
-  acl           = "public-read"
+  bucket = "tasky-dev-backup20251011113915751800000002"
+
+  # Remove ACL to avoid public access issues
+  # acl = "public-read"
 
   tags = {
-    Name        = "${var.bucket_prefix}-bucket"
+    Name        = "tasky-dev-backup-bucket"
     Environment = "dev"
   }
 }
 
-resource "aws_s3_bucket_lifecycle_configuration" "backup_lifecycle" {
+# Optional: enforce private access explicitly
+resource "aws_s3_bucket_public_access_block" "backup_bucket" {
   bucket = aws_s3_bucket.backup_bucket.id
 
-  rule {
-    id     = "expire-old"
-    status = "Enabled"
-    filter {}
-    expiration {
-      days = 30
-    }
-  }
-}
-
-output "bucket_name" {
-  value = aws_s3_bucket.backup_bucket.bucket
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
 }
